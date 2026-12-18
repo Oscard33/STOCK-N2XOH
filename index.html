@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Stock N2XOH — Almacén y Tienda</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .pulse-dot { animation: pulseDot 2s ease-in-out infinite; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200/80 fade-in">
+      <div class="bg-slate-900 px-6 py-6 text-white relative overflow-hidden">
+        <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-amber-500/20 blur-xl"></div>
+        <div class="flex items-center gap-3 relative z-10">
+          <div class="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold shadow-lg">
+            <i data-lucide="cable" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight">Stock N2XOH</h1>
+            <p class="text-xs text-slate-300">Control de Almacén y Consulta Tienda</p>
+          </div>
+        </div>
+      </div>
+
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5" for="loginUser">Usuario</label>
+          <input id="loginUser" type="text" autocomplete="username" placeholder="Ej: almacen o tienda" required
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5" for="loginPass">Contraseña</label>
+          <div class="relative">
+            <input id="loginPass" type="password" autocomplete="current-password" placeholder="Ingresa tu clave" required
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm pr-10 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+            <button type="button" id="togglePassBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" title="Mostrar u ocultar">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="loginError" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+
+        <button id="loginSubmitBtn" type="submit" class="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg text-sm transition flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          Ingresar al sistema
+        </button>
+
+        <div class="pt-4 border-t border-slate-100 space-y-2">
+          <div class="flex items-start gap-2 text-[11px] text-slate-500 leading-relaxed">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <span>Acceso protegido con usuario y contraseña. <strong>Almacén</strong> tiene permisos de edición; <strong>Tienda</strong> solo consulta existencias.</span>
+          </div>
+          <p id="lockoutNotice" class="hidden text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-center"></p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+
+    <!-- TOP BAR -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+            <i data-lucide="cable" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="font-bold text-sm sm:text-base truncate">Inventario N2XOH</h1>
+              <span id="roleBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+              <span id="syncLabel" class="truncate">Sincronizado</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Admin Only Actions -->
+          <div id="adminHeaderActions" class="hidden sm:flex items-center gap-1.5">
+            <button id="btnAddItemHeader" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs px-3 py-2 rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Nuevo calibre
+            </button>
+            <button id="btnSyncModal" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs px-3 py-2 rounded-lg flex items-center gap-1.5 transition" title="Respaldo, CSV y claves">
+              <i data-lucide="settings" class="w-4 h-4"></i> <span class="hidden md:inline">Ajustes / Excel</span>
+            </button>
+          </div>
+          <button id="btnSwitchRole" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-2.5 sm:px-3 py-2 rounded-lg flex items-center gap-1.5 transition" title="Cerrar sesión">
+            <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden sm:inline">Salir</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MOBILE ADMIN QUICK BAR -->
+      <div id="adminMobileBar" class="hidden sm:hidden bg-slate-800 border-t border-slate-700 px-4 py-2 flex items-center gap-2">
+        <button id="btnAddItemMobile" class="flex-1 bg-amber-500 text-slate-950 font-semibold text-xs py-2 rounded-lg flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Nuevo calibre
+        </button>
+        <button id="btnSyncModalMobile" class="flex-1 bg-slate-700 text-white text-xs py-2 rounded-lg flex items-center justify-center gap-1.5">
+          <i data-lucide="settings" class="w-4 h-4"></i> Ajustes / Excel
+        </button>
+      </div>
+    </header>
+
+    <!-- READ-ONLY STORE BANNER -->
+    <div id="storeBanner" class="hidden bg-sky-50 border-b border-sky-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs text-sky-900">
+        <div class="flex items-center gap-2">
+          <i data-lucide="lock" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+          <span><strong>Modo Tienda (Solo lectura):</strong> puedes consultar rollos, tramos y metros disponibles. Solo Almacén modifica el stock.</span>
+        </div>
+        <span id="storeLastUpdate" class="hidden sm:inline text-sky-700 font-medium tabular-nums"></span>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+      <!-- KPI STRIP -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Metros totales</span>
+            <i data-lucide="ruler" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <p id="kpiTotalMeters" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0 m</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Rollos + tramos sueltos</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Rollos cerrados</span>
+            <i data-lucide="disc" class="w-4 h-4 text-slate-700"></i>
+          </div>
+          <p id="kpiTotalRolls" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
+          <p id="kpiRollMeters" class="text-[11px] text-slate-400 mt-0.5 tabular-nums">0 m en rollos</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Tramos / retazos</span>
+            <i data-lucide="scissors" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <p id="kpiTotalCuts" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
+          <p id="kpiCutMeters" class="text-[11px] text-slate-400 mt-0.5 tabular-nums">0 m en cortes</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Alertas de stock</span>
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <p id="kpiAlerts" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Stock bajo o agotado</p>
+        </div>
+      </section>
+
+      <!-- TABS (Inventory / History for Admin) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="inline-flex bg-slate-200/80 p-1 rounded-xl w-fit">
+          <button id="tabStock" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+            Existencias
+          </button>
+          <button id="tabHistory" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Historial / Kardex
+          </button>
+        </div>
+
+        <!-- VIEW MODE TOGGLE -->
+        <div id="stockViewControls" class="flex items-center gap-2">
+          <span class="text-xs text-slate-500 hidden sm:inline">Vista:</span>
+          <div class="inline-flex bg-white border border-slate-200 rounded-lg p-0.5">
+            <button id="viewTableBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-slate-900 text-white flex items-center gap-1">
+              <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tabla
+            </button>
+            <button id="viewCardsBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Tarjetas
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INVENTORY SECTION -->
+      <section id="sectionStock" class="space-y-4">
+        <!-- FILTERS -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-col md:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Buscar calibre (ej: 16, 25, 3-1x10), ubicación, marca o color..."
+              class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+          </div>
+          <select id="filterFormation" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="all">Todas las formaciones</option>
+            <option value="Unipolar">Unipolar (1x)</option>
+            <option value="Tripolar">Tripolar (3-1x)</option>
+            <option value="Tetrapolar">Tetrapolar (4-1x)</option>
+          </select>
+          <select id="filterStatus" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="all">Todo estado</option>
+            <option value="ok">En stock</option>
+            <option value="low">Stock bajo</option>
+            <option value="empty">Agotado</option>
+          </select>
+        </div>
+
+        <!-- TABLE VIEW -->
+        <div id="tableView" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Calibre / Descripción</th>
+                  <th class="px-3 py-3 font-semibold">Ubicación</th>
+                  <th class="px-3 py-3 font-semibold text-right">Rollos cerrados</th>
+                  <th class="px-3 py-3 font-semibold">Tramos / Retazos (m)</th>
+                  <th class="px-3 py-3 font-semibold text-right">Total (m)</th>
+                  <th class="px-3 py-3 font-semibold text-center">Estado</th>
+                  <th id="thActions" class="px-4 py-3 font-semibold text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="emptyStateTable" class="hidden py-12 text-center text-slate-400 text-sm">
+            No se encontraron cables con esos filtros.
+          </div>
+        </div>
+
+        <!-- CARDS VIEW -->
+        <div id="cardsView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        <div id="emptyStateCards" class="hidden bg-white rounded-xl border border-slate-200 py-12 text-center text-slate-400 text-sm">
+          No se encontraron cables con esos filtros.
+        </div>
+      </section>
+
+      <!-- HISTORY / KARDEX SECTION -->
+      <section id="sectionHistory" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Historial de cambios y movimientos (Kardex)</h2>
+            <p class="text-xs text-slate-500">Auditoría completa de entradas, salidas, cortes de rollo/tramo y ajustes manuales.</p>
+          </div>
+          <button id="btnExportHistory" class="text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 w-fit transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar Kardex CSV
+          </button>
+        </div>
+        <div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="historySearch" type="text" placeholder="Buscar por calibre, nota, guía o cliente..."
+              class="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <select id="historyTypeFilter" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="all">Todos los movimientos</option>
+            <option value="ingreso">Entradas e ingresos</option>
+            <option value="salida">Salidas y cortes</option>
+            <option value="ajuste">Ajustes manuales</option>
+            <option value="alta_baja">Altas y bajas de calibre</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">Fecha y hora</th>
+                <th class="px-3 py-2.5 font-semibold">Tipo</th>
+                <th class="px-3 py-2.5 font-semibold">Calibre</th>
+                <th class="px-3 py-2.5 font-semibold">Detalle</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Antes → Después</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Variación</th>
+                <th class="px-4 py-2.5 font-semibold">Usuario</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div id="emptyHistory" class="hidden py-10 text-center text-slate-400 text-sm">
+          No hay movimientos registrados para este filtro.
+        </div>
+      </section>
+
+      <footer class="pt-2 pb-4 text-center text-[11px] text-slate-400">
+        Datos de ejemplo editables precargados para pruebas. Los cambios hechos en <strong>Almacén</strong> se sincronizan automáticamente con pestañas abiertas en <strong>Tienda</strong>.
+      </footer>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD / EDIT CABLE ITEM -->
+  <div id="itemModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden fade-in">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="itemModalTitle" class="font-bold text-sm">Nuevo calibre</h3>
+        <button id="closeItemModal" class="text-slate-300 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="itemForm" class="p-5 space-y-3.5 max-h-[80vh] overflow-y-auto">
+        <input type="hidden" id="itemId">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldCode">Calibre *</label>
+            <input id="fieldCode" type="text" required placeholder="Ej: N2XOH 1x16 mm²"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldFormation">Formación</label>
+            <select id="fieldFormation" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="Unipolar">Unipolar (1x)</option>
+              <option value="Tripolar">Tripolar (3-1x)</option>
+              <option value="Tetrapolar">Tetrapolar (4-1x)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldColor">Color / Chaqueta</label>
+            <input id="fieldColor" type="text" placeholder="Ej: Negro / Rojo / Azul"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldBrand">Marca</label>
+            <input id="fieldBrand" type="text" placeholder="Ej: INDECO / CELSA"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldRolls">N.° Rollos</label>
+            <input id="fieldRolls" type="number" min="0" step="1" required value="0"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldMetersPerRoll">m por rollo</label>
+            <input id="fieldMetersPerRoll" type="number" min="1" step="1" required value="100"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldMinStock">Stock mín. (m)</label>
+            <input id="fieldMinStock" type="number" min="0" step="1" required value="200"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldLocation">Ubicación en almacén</label>
+          <input id="fieldLocation" type="text" placeholder="Ej: Zona A - Rack 2"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="fieldCuts">Tramos / retazos sueltos (separados por coma, en metros)</label>
+          <input id="fieldCuts" type="text" placeholder="Ej: 45, 32, 18.5"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <p class="text-[11px] text-slate-400 mt-1">Deja vacío si no hay tramos abiertos. Cada número representa un tramo físico real.</p>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+          <button type="button" id="btnDeleteItem" class="hidden text-xs font-semibold text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-lg transition">
+            Eliminar calibre
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="cancelItemModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancelar</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition">Guardar y sincronizar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK MOVEMENT (ENTRADA / SALIDA / CORTE) -->
+  <div id="moveModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden fade-in">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-sm">Movimiento rápido</h3>
+          <p id="moveItemLabel" class="text-[11px] text-amber-300"></p>
+        </div>
+        <button id="closeMoveModal" class="text-slate-300 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="moveForm" class="p-5 space-y-4">
+        <input type="hidden" id="moveItemId">
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-movetype="salida_rollo" class="move-type-btn p-2.5 rounded-lg border text-xs font-semibold text-center transition">
+            − Salida rollo(s)
+          </button>
+          <button type="button" data-movetype="entrada_rollo" class="move-type-btn p-2.5 rounded-lg border text-xs font-semibold text-center transition">
+            + Entrada rollo(s)
+          </button>
+          <button type="button" data-movetype="corte_tramo" class="move-type-btn p-2.5 rounded-lg border text-xs font-semibold text-center transition">
+            ✂ Cortar tramo
+          </button>
+          <button type="button" data-movetype="nuevo_tramo" class="move-type-btn p-2.5 rounded-lg border text-xs font-semibold text-center transition">
+            + Ingresar tramo
+          </button>
+        </div>
+
+        <div id="moveRollBox" class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-600" for="moveRollQty">Cantidad de rollos</label>
+          <input id="moveRollQty" type="number" min="1" step="1" value="1"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+
+        <div id="moveCutBox" class="hidden space-y-3">
+          <div id="cutSelectWrap">
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="moveCutSource">¿De dónde cortas?</label>
+            <select id="moveCutSource" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="moveCutMeters">Metros</label>
+            <input id="moveCutMeters" type="number" min="0.5" step="0.5" value="10"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="moveNote">Nota / Cliente / Guía (opcional)</label>
+          <input id="moveNote" type="text" placeholder="Ej: Venta boleta 001-245"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="cancelMoveModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Registrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS / EXPORT / SYNC INFO -->
+  <div id="syncModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden fade-in">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-sm">Ajustes, Excel y Sincronización</h3>
+        <button id="closeSyncModal" class="text-slate-300 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-5 max-h-[80vh] overflow-y-auto text-sm">
+
+        <!-- Export / Import -->
+        <div>
+          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Exportar e Importar</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button id="btnExportCSV" class="px-3 py-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> CSV (Excel)
+            </button>
+            <button id="btnExportJSON" class="px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="download" class="w-4 h-4"></i> Respaldo JSON
+            </button>
+            <label class="px-3 py-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i> Importar JSON
+              <input id="inputImportJSON" type="file" accept=".json" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <!-- Change Passwords -->
+        <div class="pt-4 border-t border-slate-100 space-y-2.5">
+          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Cambiar contraseñas (cifradas)</h4>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1" for="currentAdminPass">Contraseña actual de Almacén *</label>
+            <input id="currentAdminPass" type="password" placeholder="Confirma tu clave actual" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1" for="newAdminPass">Nueva clave Almacén</label>
+              <input id="newAdminPass" type="password" placeholder="Dejar vacío para mantener" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1" for="newStorePass">Nueva clave Tienda</label>
+              <input id="newStorePass" type="password" placeholder="Dejar vacío para mantener" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+            </div>
+          </div>
+          <button id="btnSavePasswords" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition">
+            Actualizar claves
+          </button>
+        </div>
+
+        <!-- Multi-PC note -->
+        <div class="pt-4 border-t border-slate-100">
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 leading-relaxed space-y-1">
+            <p class="font-bold flex items-center gap-1.5">
+              <i data-lucide="info" class="w-4 h-4 text-amber-600"></i> ¿Cómo sincronizar entre 2 PCs diferentes?
+            </p>
+            <p>En este archivo HTML único, la sincronización en vivo funciona al instante entre pestañas del <strong>mismo navegador</strong>. Para que la PC de Tienda y la PC de Almacén se sincronicen por internet, solo necesitas conectarlo a <strong>Google Sheets (Apps Script)</strong> o <strong>Firebase gratis</strong>.</p>
+          </div>
+        </div>
+
+        <!-- Reset demo -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <span class="text-xs text-slate-500">Restaurar inventario de ejemplo inicial</span>
+          <button id="btnResetDemo" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+            Restaurar demo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4 fade-in">
+      <h3 id="confirmTitle" class="font-bold text-slate-900 text-sm">¿Confirmar acción?</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirmCancel" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button id="confirmOk" class="px-3.5 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-lg">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'n2xoh_inventory_state_v2';
+      const SESSION_KEY = 'n2xoh_session_role_v2';
+      const LOCK_KEY = 'n2xoh_login_lock_v2';
+      const CHANNEL_NAME = 'n2xoh_stock_sync_v2';
+
+      function hashStr(input) {
+        const s = 'n2xoh_salt_2026::' + String(input);
+        let h1 = 0xdeadbeef ^ s.length, h2 = 0x41c6ce57 ^ s.length;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+      }
+
+      const DEFAULT_CREDS = {
+        admin: { user: 'almacen', passHash: hashStr('almacen123') },
+        store: { user: 'tienda', passHash: hashStr('tienda123') }
+      };
+
+      const DEFAULT_ITEMS = [
+        { id: 'c1', code: 'N2XOH 1x2.5 mm²', formation: 'Unipolar', color: 'Negro / Rojo / Azul', brand: 'INDECO', rolls: 14, metersPerRoll: 100, cuts: [42, 18], minStock: 500, location: 'Zona A - Rack 1' },
+        { id: 'c2', code: 'N2XOH 1x4 mm²', formation: 'Unipolar', color: 'Negro / Rojo / Azul', brand: 'INDECO', rolls: 12, metersPerRoll: 100, cuts: [65, 23], minStock: 400, location: 'Zona A - Rack 1' },
+        { id: 'c3', code: 'N2XOH 1x6 mm²', formation: 'Unipolar', color: 'Negro', brand: 'CELSA', rolls: 8, metersPerRoll: 100, cuts: [54, 15, 29], minStock: 400, location: 'Zona A - Rack 2' },
+        { id: 'c4', code: 'N2XOH 1x10 mm²', formation: 'Unipolar', color: 'Negro', brand: 'INDECO', rolls: 6, metersPerRoll: 100, cuts: [38], minStock: 400, location: 'Zona A - Rack 2' },
+        { id: 'c5', code: 'N2XOH 1x16 mm²', formation: 'Unipolar', color: 'Negro', brand: 'INDECO', rolls: 3, metersPerRoll: 100, cuts: [47, 19], minStock: 400, location: 'Zona B - Rack 1' },
+        { id: 'c6', code: 'N2XOH 1x25 mm²', formation: 'Unipolar', color: 'Negro', brand: 'CELSA', rolls: 2, metersPerRoll: 500, cuts: [112, 34], minStock: 500, location: 'Zona B - Bobina 1' },
+        { id: 'c7', code: 'N2XOH 1x35 mm²', formation: 'Unipolar', color: 'Negro', brand: 'INDECO', rolls: 1, metersPerRoll: 500, cuts: [85], minStock: 500, location: 'Zona B - Bobina 2' },
+        { id: 'c8', code: 'N2XOH 1x50 mm²', formation: 'Unipolar', color: 'Negro', brand: 'INDECO', rolls: 0, metersPerRoll: 500, cuts: [140, 28], minStock: 300, location: 'Zona B - Bobina 3' },
+        { id: 'c9', code: 'N2XOH 1x70 mm²', formation: 'Unipolar', color: 'Negro', brand: 'CELSA', rolls: 1, metersPerRoll: 500, cuts: [], minStock: 300, location: 'Zona C - Piso 1' },
+        { id: 'c10', code: 'N2XOH 1x95 mm²', formation: 'Unipolar', color: 'Negro', brand: 'INDECO', rolls: 0, metersPerRoll: 500, cuts: [], minStock: 200, location: 'Zona C - Piso 2' },
+        { id: 'c11', code: 'N2XOH 3-1x10 mm²', formation: 'Tripolar', color: 'Negro', brand: 'INDECO', rolls: 4, metersPerRoll: 100, cuts: [32, 16], minStock: 300, location: 'Zona D - Rack 1' },
+        { id: 'c12', code: 'N2XOH 3-1x16 mm²', formation: 'Tripolar', color: 'Negro', brand: 'CELSA', rolls: 2, metersPerRoll: 100, cuts: [44], minStock: 300, location: 'Zona D - Rack 1' },
+        { id: 'c13', code: 'N2XOH 3-1x25 mm²', formation: 'Tripolar', color: 'Negro', brand: 'INDECO', rolls: 1, metersPerRoll: 500, cuts: [76], minStock: 300, location: 'Zona D - Bobina 1' }
+      ];
+
+      function safeGetStorage(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+      }
+      function safeSetStorage(key, val) {
+        try { localStorage.setItem(key, val); } catch (e) {}
+      }
+      function safeGetSession(key) {
+        try { return sessionStorage.getItem(key); } catch (e) { return null; }
+      }
+      function safeSetSession(key, val) {
+        try { sessionStorage.setItem(key, val); } catch (e) {}
+      }
+      function safeRemoveSession(key) {
+        try { sessionStorage.removeItem(key); } catch (e) {}
+      }
+
+      function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+      function loadState() {
+        const raw = safeGetStorage(STORAGE_KEY);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.items)) {
+              return {
+                items: parsed.items,
+                history: Array.isArray(parsed.history) ? parsed.history : [],
+                creds: parsed.creds || clone(DEFAULT_CREDS),
+                updatedAt: parsed.updatedAt || new Date().toISOString()
+              };
+            }
+          } catch (e) {}
+        }
+        return {
+          items: clone(DEFAULT_ITEMS),
+          history: [],
+          creds: clone(DEFAULT_CREDS),
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      let state = loadState();
+      let currentRole = null; // 'admin' | 'store'
+      let viewMode = 'table'; // 'table' | 'cards'
+      let activeTab = 'stock'; // 'stock' | 'history'
+      let moveType = 'salida_rollo';
+      let confirmCallback = null;
+
+      let channel = null;
+      try {
+        if ('BroadcastChannel' in window) {
+          channel = new BroadcastChannel(CHANNEL_NAME);
+          channel.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'SYNC') {
+              state = loadState();
+              renderAll();
+              showSyncPulse('Actualizado por Almacén');
+            }
+          };
+        }
+      } catch (e) {}
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY) {
+          state = loadState();
+          renderAll();
+          showSyncPulse('Actualizado en vivo');
+        }
+      });
+
+      function saveAndBroadcast(label) {
+        state.updatedAt = new Date().toISOString();
+        safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+        try { if (channel) channel.postMessage({ type: 'SYNC', at: state.updatedAt }); } catch (e) {}
+        showSyncPulse(label || 'Sincronizado');
+        renderAll();
+      }
+
+      function showSyncPulse(msg) {
+        const el = document.getElementById('syncLabel');
+        const storeEl = document.getElementById('storeLastUpdate');
+        const t = new Date(state.updatedAt);
+        const hhmm = t.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (el) el.textContent = `${msg} · ${hhmm}`;
+        if (storeEl) storeEl.textContent = `Últ. act.: ${hhmm}`;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const colors = {
+          success: 'bg-slate-900 text-white border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-400',
+          info: 'bg-sky-700 text-white border-sky-400'
+        };
+        const div = document.createElement('div');
+        div.className = `pointer-events-auto border-l-4 px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium fade-in ${colors[type] || colors.success}`;
+        div.textContent = message;
+        container.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transition = 'opacity 0.25s';
+          setTimeout(() => div.remove(), 260);
+        }, 2800);
+      }
+
+      function fmtNum(n) {
+        return Number(n || 0).toLocaleString('es-PE', { maximumFractionDigits: 2 });
+      }
+
+      function getRollMeters(item) {
+        return (Number(item.rolls) || 0) * (Number(item.metersPerRoll) || 0);
+      }
+
+      function getCutMeters(item) {
+        return (item.cuts || []).reduce((acc, v) => acc + (Number(v) || 0), 0);
+      }
+
+      function getTotalMeters(item) {
+        return getRollMeters(item) + getCutMeters(item);
+      }
+
+      function getStatus(item) {
+        const total = getTotalMeters(item);
+        if (total <= 0) return 'empty';
+        if (total < (Number(item.minStock) || 0)) return 'low';
+        return 'ok';
+      }
+
+      function statusBadge(status) {
+        if (status === 'empty') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Agotado</span>`;
+        if (status === 'low') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Stock bajo</span>`;
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">En stock</span>`;
+      }
+
+      function logMove(typeLabel, code, detail, deltaMeters, prevTotal = null, newTotal = null) {
+        state.history.unshift({
+          id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          at: new Date().toISOString(),
+          type: typeLabel,
+          code,
+          detail,
+          delta: deltaMeters,
+          prevTotal,
+          newTotal,
+          user: currentRole === 'admin' ? state.creds.admin.user : state.creds.store.user
+        });
+        if (state.history.length > 500) state.history = state.history.slice(0, 500);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+
+      function getFilteredItems() {
+        const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+        const form = document.getElementById('filterFormation').value;
+        const st = document.getElementById('filterStatus').value;
+        return state.items.filter(item => {
+          if (form !== 'all' && item.formation !== form) return false;
+          if (st !== 'all' && getStatus(item) !== st) return false;
+          if (q) {
+            const hay = `${item.code} ${item.formation} ${item.color} ${item.brand} ${item.location}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderKPIs() {
+        let totalM = 0, totalRolls = 0, rollM = 0, totalCuts = 0, cutM = 0, alerts = 0;
+        for (const it of state.items) {
+          const rm = getRollMeters(it);
+          const cm = getCutMeters(it);
+          rollM += rm;
+          cutM += cm;
+          totalM += rm + cm;
+          totalRolls += Number(it.rolls) || 0;
+          totalCuts += (it.cuts || []).length;
+          const st = getStatus(it);
+          if (st === 'low' || st === 'empty') alerts++;
+        }
+        document.getElementById('kpiTotalMeters').textContent = `${fmtNum(totalM)} m`;
+        document.getElementById('kpiTotalRolls').textContent = fmtNum(totalRolls);
+        document.getElementById('kpiRollMeters').textContent = `${fmtNum(rollM)} m en rollos`;
+        document.getElementById('kpiTotalCuts').textContent = fmtNum(totalCuts);
+        document.getElementById('kpiCutMeters').textContent = `${fmtNum(cutM)} m en cortes`;
+        const alertEl = document.getElementById('kpiAlerts');
+        alertEl.textContent = fmtNum(alerts);
+        alertEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${alerts > 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+      }
+
+      function renderCutsChips(cuts) {
+        if (!cuts || cuts.length === 0) return `<span class="text-xs text-slate-400">Sin tramos</span>`;
+        return `<div class="flex flex-wrap gap-1">` +
+          cuts.map(c => `<span class="inline-block px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-900 text-[11px] font-semibold tabular-nums">${fmtNum(c)} m</span>`).join('') +
+          `</div>`;
+      }
+
+      function renderTable(items) {
+        const tbody = document.getElementById('tableBody');
+        const empty = document.getElementById('emptyStateTable');
+        const isAdmin = currentRole === 'admin';
+        document.getElementById('thActions').classList.toggle('hidden', !isAdmin);
+
+        if (items.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        tbody.innerHTML = items.map(it => {
+          const total = getTotalMeters(it);
+          const st = getStatus(it);
+          return `
+            <tr class="hover:bg-slate-50/90 transition">
+              <td class="px-4 py-3">
+                <div class="font-bold text-slate-900">${escapeHtml(it.code)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(it.formation)} · ${escapeHtml(it.brand || 'Sin marca')} · ${escapeHtml(it.color || 'Sin color')}</div>
+              </td>
+              <td class="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(it.location || '—')}</td>
+              <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                <div class="font-bold text-slate-900">${it.rolls} <span class="font-normal text-xs text-slate-500">× ${it.metersPerRoll} m</span></div>
+                <div class="text-[11px] text-slate-400">${fmtNum(getRollMeters(it))} m</div>
+              </td>
+              <td class="px-3 py-3 min-w-[160px]">
+                ${renderCutsChips(it.cuts)}
+              </td>
+              <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                <div class="text-base font-extrabold ${st === 'empty' ? 'text-rose-600' : st === 'low' ? 'text-amber-700' : 'text-slate-900'}">${fmtNum(total)} m</div>
+                <div class="text-[10px] text-slate-400">mín. ${fmtNum(it.minStock)} m</div>
+              </td>
+              <td class="px-3 py-3 text-center whitespace-nowrap">${statusBadge(st)}</td>
+              ${isAdmin ? `
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <button data-action="move" data-id="${it.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-semibold transition">Mov.</button>
+                    <button data-action="edit" data-id="${it.id}" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition" title="Editar calibre">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </td>
+              ` : ''}
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderCards(items) {
+        const grid = document.getElementById('cardsView');
+        const empty = document.getElementById('emptyStateCards');
+        const isAdmin = currentRole === 'admin';
+
+        if (items.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        grid.innerHTML = items.map(it => {
+          const total = getTotalMeters(it);
+          const st = getStatus(it);
+          const pct = it.minStock > 0 ? Math.min(100, Math.round((total / (it.minStock * 2)) * 100)) : 100;
+          const barColor = st === 'empty' ? 'bg-rose-500' : st === 'low' ? 'bg-amber-500' : 'bg-emerald-500';
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-slate-900 text-base">${escapeHtml(it.code)}</h3>
+                  <p class="text-[11px] text-slate-500">${escapeHtml(it.formation)} · ${escapeHtml(it.brand || '—')} · ${escapeHtml(it.color || '—')}</p>
+                </div>
+                ${statusBadge(st)}
+              </div>
+
+              <div class="flex items-baseline justify-between bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">Disponible total</span>
+                  <span class="text-xl font-extrabold text-slate-900 tabular-nums">${fmtNum(total)} m</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">Ubicación</span>
+                  <span class="text-xs font-semibold text-slate-700">${escapeHtml(it.location || '—')}</span>
+                </div>
+              </div>
+
+              <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} transition-all" style="width:${pct}%"></div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2 rounded-lg border border-slate-100 bg-slate-50/60">
+                  <span class="text-[10px] text-slate-500 block">Rollos cerrados</span>
+                  <span class="font-bold text-slate-900 tabular-nums">${it.rolls} × ${it.metersPerRoll} m</span>
+                </div>
+                <div class="p-2 rounded-lg border border-slate-100 bg-slate-50/60">
+                  <span class="text-[10px] text-slate-500 block">Metros en tramos</span>
+                  <span class="font-bold text-sky-900 tabular-nums">${fmtNum(getCutMeters(it))} m</span>
+                </div>
+              </div>
+
+              <div>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">Tramos físicos</span>
+                ${renderCutsChips(it.cuts)}
+              </div>
+
+              ${isAdmin ? `
+                <div class="pt-2 border-t border-slate-100 flex items-center gap-2 mt-auto">
+                  <button data-action="move" data-id="${it.id}" class="flex-1 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                    Movimiento
+                  </button>
+                  <button data-action="edit" data-id="${it.id}" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                    Editar
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHistory() {
+        const tbody = document.getElementById('historyBody');
+        const empty = document.getElementById('emptyHistory');
+        const q = (document.getElementById('historySearch').value || '').trim().toLowerCase();
+        const tf = document.getElementById('historyTypeFilter').value;
+
+        const filtered = (state.history || []).filter(h => {
+          if (tf !== 'all') {
+            const t = (h.type || '').toLowerCase();
+            if (tf === 'ingreso' && !t.includes('entrada') && !t.includes('ingreso')) return false;
+            if (tf === 'salida' && !t.includes('salida') && !t.includes('corte')) return false;
+            if (tf === 'ajuste' && !t.includes('ajuste')) return false;
+            if (tf === 'alta_baja' && !t.includes('nuevo') && !t.includes('eliminado')) return false;
+          }
+          if (q) {
+            const hay = `${h.type} ${h.code} ${h.detail} ${h.user}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        tbody.innerHTML = filtered.map(h => {
+          const d = new Date(h.at);
+          const dateStr = d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+          const isPos = Number(h.delta) > 0;
+          const isNeg = Number(h.delta) < 0;
+          const deltaStr = Number(h.delta) === 0 ? '0 m' : `${isPos ? '+' : ''}${fmtNum(h.delta)} m`;
+          const deltaCls = isPos ? 'text-emerald-700' : isNeg ? 'text-rose-600' : 'text-slate-500';
+          const rangeStr = (h.prevTotal !== null && h.prevTotal !== undefined && h.newTotal !== null && h.newTotal !== undefined)
+            ? `${fmtNum(h.prevTotal)} m → ${fmtNum(h.newTotal)} m`
+            : '—';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap tabular-nums">${dateStr}</td>
+              <td class="px-3 py-2.5 text-xs font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(h.type)}</td>
+              <td class="px-3 py-2.5 text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(h.code)}</td>
+              <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(h.detail)}</td>
+              <td class="px-3 py-2.5 text-xs text-slate-600 text-right whitespace-nowrap tabular-nums">${rangeStr}</td>
+              <td class="px-3 py-2.5 text-xs font-bold text-right whitespace-nowrap tabular-nums ${deltaCls}">${deltaStr}</td>
+              <td class="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(h.user)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        if (!currentRole) return;
+        const isAdmin = currentRole === 'admin';
+        const roleBadge = document.getElementById('roleBadge');
+        roleBadge.textContent = isAdmin ? 'Almacén · Editor' : 'Tienda · Solo Ver';
+        roleBadge.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${isAdmin ? 'bg-amber-400 text-slate-950' : 'bg-sky-400 text-slate-950'}`;
+
+        document.getElementById('adminHeaderActions').classList.toggle('hidden', !isAdmin);
+        document.getElementById('adminMobileBar').classList.toggle('hidden', !isAdmin);
+        document.getElementById('storeBanner').classList.toggle('hidden', isAdmin);
+        document.getElementById('tabHistory').classList.toggle('hidden', !isAdmin);
+        if (!isAdmin && activeTab === 'history') activeTab = 'stock';
+
+        renderKPIs();
+        const filtered = getFilteredItems();
+        renderTable(filtered);
+        renderCards(filtered);
+        renderHistory();
+
+        const isTable = viewMode === 'table';
+        document.getElementById('tableView').classList.toggle('hidden', !isTable);
+        document.getElementById('cardsView').classList.toggle('hidden', isTable);
+        document.getElementById('emptyStateTable').classList.toggle('hidden', !isTable || filtered.length > 0);
+        document.getElementById('emptyStateCards').classList.toggle('hidden', isTable || filtered.length > 0);
+
+        document.getElementById('sectionStock').classList.toggle('hidden', activeTab !== 'stock');
+        document.getElementById('stockViewControls').classList.toggle('hidden', activeTab !== 'stock');
+        document.getElementById('sectionHistory').classList.toggle('hidden', activeTab !== 'history');
+
+        document.getElementById('tabStock').className = `px-4 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'stock' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        document.getElementById('tabHistory').className = `px-4 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === 'history' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+
+        document.getElementById('viewTableBtn').className = `px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 ${isTable ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+        document.getElementById('viewCardsBtn').className = `px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 ${!isTable ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function enterApp(role) {
+        currentRole = role;
+        activeTab = 'stock';
+        safeSetSession(SESSION_KEY, role);
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        showSyncPulse(role === 'admin' ? 'Modo editor activo' : 'Solo lectura');
+        renderAll();
+      }
+
+      function logout() {
+        currentRole = null;
+        safeRemoveSession(SESSION_KEY);
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('loginUser').value = '';
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginError').classList.add('hidden');
+      }
+
+      // Brute-force lockout helpers
+      let lockTimer = null;
+      function getLockData() {
+        try {
+          const raw = localStorage.getItem(LOCK_KEY);
+          return raw ? JSON.parse(raw) : { fails: 0, until: 0 };
+        } catch (e) { return { fails: 0, until: 0 }; }
+      }
+      function setLockData(d) {
+        try { localStorage.setItem(LOCK_KEY, JSON.stringify(d)); } catch (e) {}
+      }
+      function updateLockUI() {
+        const d = getLockData();
+        const notice = document.getElementById('lockoutNotice');
+        const btn = document.getElementById('loginSubmitBtn');
+        const now = Date.now();
+        if (d.until > now) {
+          const secs = Math.ceil((d.until - now) / 1000);
+          notice.textContent = `Demasiados intentos fallidos. Espera ${secs}s para volver a intentar.`;
+          notice.classList.remove('hidden');
+          btn.disabled = true;
+          if (!lockTimer) {
+            lockTimer = setInterval(() => {
+              const cur = getLockData();
+              if (cur.until <= Date.now()) {
+                clearInterval(lockTimer);
+                lockTimer = null;
+                setLockData({ fails: 0, until: 0 });
+                notice.classList.add('hidden');
+                btn.disabled = false;
+              } else {
+                const rem = Math.ceil((cur.until - Date.now()) / 1000);
+                notice.textContent = `Demasiados intentos fallidos. Espera ${rem}s para volver a intentar.`;
+              }
+            }, 500);
+          }
+          return true;
+        }
+        notice.classList.add('hidden');
+        btn.disabled = false;
+        return false;
+      }
+
+      // Login listeners
+      document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (updateLockUI()) return;
+        const u = document.getElementById('loginUser').value.trim().toLowerCase();
+        const pHash = hashStr(document.getElementById('loginPass').value);
+        const err = document.getElementById('loginError');
+
+        const adminHash = state.creds.admin.passHash || hashStr(state.creds.admin.pass || '');
+        const storeHash = state.creds.store.passHash || hashStr(state.creds.store.pass || '');
+
+        if (u === state.creds.admin.user.toLowerCase() && pHash === adminHash) {
+          setLockData({ fails: 0, until: 0 });
+          err.classList.add('hidden');
+          enterApp('admin');
+        } else if (u === state.creds.store.user.toLowerCase() && pHash === storeHash) {
+          setLockData({ fails: 0, until: 0 });
+          err.classList.add('hidden');
+          enterApp('store');
+        } else {
+          const ld = getLockData();
+          ld.fails = (ld.fails || 0) + 1;
+          if (ld.fails >= 5) {
+            ld.until = Date.now() + 30000;
+            setLockData(ld);
+            err.classList.add('hidden');
+            updateLockUI();
+          } else {
+            setLockData(ld);
+            err.textContent = `Usuario o contraseña incorrectos. Intentos restantes antes del bloqueo: ${5 - ld.fails}.`;
+            err.classList.remove('hidden');
+          }
+        }
+      });
+
+      document.getElementById('togglePassBtn').addEventListener('click', () => {
+        const inp = document.getElementById('loginPass');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+
+      document.getElementById('btnSwitchRole').addEventListener('click', logout);
+
+      // Filters & Tabs
+      document.getElementById('searchInput').addEventListener('input', renderAll);
+      document.getElementById('filterFormation').addEventListener('change', renderAll);
+      document.getElementById('filterStatus').addEventListener('change', renderAll);
+      document.getElementById('tabStock').addEventListener('click', () => { activeTab = 'stock'; renderAll(); });
+      document.getElementById('tabHistory').addEventListener('click', () => { if (currentRole !== 'admin') return; activeTab = 'history'; renderAll(); });
+      document.getElementById('historySearch').addEventListener('input', renderHistory);
+      document.getElementById('historyTypeFilter').addEventListener('change', renderHistory);
+      document.getElementById('viewTableBtn').addEventListener('click', () => { viewMode = 'table'; renderAll(); });
+      document.getElementById('viewCardsBtn').addEventListener('click', () => { viewMode = 'cards'; renderAll(); });
+
+      // Delegate table & card clicks
+      function handleActionClick(e) {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        if (currentRole !== 'admin') return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        if (action === 'edit') openItemModal(id);
+        if (action === 'move') openMoveModal(id);
+      }
+      document.getElementById('tableBody').addEventListener('click', handleActionClick);
+      document.getElementById('cardsView').addEventListener('click', handleActionClick);
+
+      // Item Modal
+      function openItemModal(id = null) {
+        if (currentRole !== 'admin') return;
+        const modal = document.getElementById('itemModal');
+        const delBtn = document.getElementById('btnDeleteItem');
+        if (id) {
+          const it = state.items.find(x => x.id === id);
+          if (!it) return;
+          document.getElementById('itemModalTitle').textContent = 'Editar calibre';
+          document.getElementById('itemId').value = it.id;
+          document.getElementById('fieldCode').value = it.code;
+          document.getElementById('fieldFormation').value = it.formation;
+          document.getElementById('fieldColor').value = it.color || '';
+          document.getElementById('fieldBrand').value = it.brand || '';
+          document.getElementById('fieldRolls').value = it.rolls;
+          document.getElementById('fieldMetersPerRoll').value = it.metersPerRoll;
+          document.getElementById('fieldMinStock').value = it.minStock;
+          document.getElementById('fieldLocation').value = it.location || '';
+          document.getElementById('fieldCuts').value = (it.cuts || []).join(', ');
+          delBtn.classList.remove('hidden');
+        } else {
+          document.getElementById('itemModalTitle').textContent = 'Nuevo calibre';
+          document.getElementById('itemForm').reset();
+          document.getElementById('itemId').value = '';
+          document.getElementById('fieldMetersPerRoll').value = 100;
+          document.getElementById('fieldMinStock').value = 200;
+          delBtn.classList.add('hidden');
+        }
+        modal.classList.remove('hidden');
+      }
+
+      document.getElementById('btnAddItemHeader').addEventListener('click', () => openItemModal(null));
+      document.getElementById('btnAddItemMobile').addEventListener('click', () => openItemModal(null));
+      document.getElementById('closeItemModal').addEventListener('click', () => document.getElementById('itemModal').classList.add('hidden'));
+      document.getElementById('cancelItemModal').addEventListener('click', () => document.getElementById('itemModal').classList.add('hidden'));
+
+      document.getElementById('itemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (currentRole !== 'admin') return;
+        const id = document.getElementById('itemId').value;
+        const cutsRaw = document.getElementById('fieldCuts').value.trim();
+        const cuts = cutsRaw
+          ? cutsRaw.split(/[,;\s]+/).map(v => parseFloat(v)).filter(v => !isNaN(v) && v > 0)
+          : [];
+
+        const data = {
+          code: document.getElementById('fieldCode').value.trim(),
+          formation: document.getElementById('fieldFormation').value,
+          color: document.getElementById('fieldColor').value.trim(),
+          brand: document.getElementById('fieldBrand').value.trim(),
+          rolls: Math.max(0, parseInt(document.getElementById('fieldRolls').value, 10) || 0),
+          metersPerRoll: Math.max(1, parseInt(document.getElementById('fieldMetersPerRoll').value, 10) || 100),
+          minStock: Math.max(0, parseInt(document.getElementById('fieldMinStock').value, 10) || 0),
+          location: document.getElementById('fieldLocation').value.trim(),
+          cuts
+        };
+
+        if (id) {
+          const idx = state.items.findIndex(x => x.id === id);
+          if (idx >= 0) {
+            const oldTotal = getTotalMeters(state.items[idx]);
+            state.items[idx] = { ...state.items[idx], ...data };
+            const newTotal = getTotalMeters(state.items[idx]);
+            logMove('Ajuste manual', data.code, `Edición directa (${data.rolls} rollos, ${cuts.length} tramos)`, newTotal - oldTotal, oldTotal, newTotal);
+            showToast('Calibre actualizado y sincronizado');
+          }
+        } else {
+          const newItem = { id: 'c_' + Date.now(), ...data };
+          state.items.unshift(newItem);
+          logMove('Nuevo calibre', data.code, `Alta inicial (${data.rolls} rollos, ${cuts.length} tramos)`, getTotalMeters(newItem), 0, getTotalMeters(newItem));
+          showToast('Nuevo calibre agregado');
+        }
+        document.getElementById('itemModal').classList.add('hidden');
+        saveAndBroadcast('Sincronizado');
+      });
+
+      document.getElementById('btnDeleteItem').addEventListener('click', () => {
+        const id = document.getElementById('itemId').value;
+        const it = state.items.find(x => x.id === id);
+        if (!it) return;
+        openConfirm('Eliminar calibre', `¿Seguro que deseas eliminar "${it.code}" del inventario? Esta acción se reflejará en Tienda.`, () => {
+          state.items = state.items.filter(x => x.id !== id);
+          logMove('Eliminado', it.code, 'Calibre dado de baja del inventario', -getTotalMeters(it), getTotalMeters(it), 0);
+          document.getElementById('itemModal').classList.add('hidden');
+          saveAndBroadcast('Eliminado');
+          showToast('Calibre eliminado', 'info');
+        });
+      });
+
+      // Move Modal
+      function selectMoveType(type, item) {
+        moveType = type;
+        document.querySelectorAll('.move-type-btn').forEach(btn => {
+          const active = btn.dataset.movetype === type;
+          btn.className = `move-type-btn p-2.5 rounded-lg border text-xs font-semibold text-center transition ${active ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`;
+        });
+        const isRoll = type === 'salida_rollo' || type === 'entrada_rollo';
+        document.getElementById('moveRollBox').classList.toggle('hidden', !isRoll);
+        document.getElementById('moveCutBox').classList.toggle('hidden', isRoll);
+        document.getElementById('cutSelectWrap').classList.toggle('hidden', type !== 'corte_tramo');
+
+        if (type === 'corte_tramo' && item) {
+          const sel = document.getElementById('moveCutSource');
+          const opts = [];
+          if (item.rolls > 0) opts.push(`<option value="roll">Abrir 1 rollo cerrado (${item.metersPerRoll} m)</option>`);
+          (item.cuts || []).forEach((c, idx) => {
+            opts.push(`<option value="cut:${idx}">Tramo #${idx + 1} (${fmtNum(c)} m)</option>`);
+          });
+          if (opts.length === 0) opts.push(`<option value="none">Sin stock para cortar</option>`);
+          sel.innerHTML = opts.join('');
+        }
+      }
+
+      function openMoveModal(id) {
+        if (currentRole !== 'admin') return;
+        const it = state.items.find(x => x.id === id);
+        if (!it) return;
+        document.getElementById('moveItemId').value = it.id;
+        document.getElementById('moveItemLabel').textContent = `${it.code} · Disponible: ${fmtNum(getTotalMeters(it))} m`;
+        document.getElementById('moveRollQty').value = 1;
+        document.getElementById('moveCutMeters').value = 10;
+        document.getElementById('moveNote').value = '';
+        selectMoveType('salida_rollo', it);
+        document.getElementById('moveModal').classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.move-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const it = state.items.find(x => x.id === document.getElementById('moveItemId').value);
+          selectMoveType(btn.dataset.movetype, it);
+        });
+      });
+
+      document.getElementById('closeMoveModal').addEventListener('click', () => document.getElementById('moveModal').classList.add('hidden'));
+      document.getElementById('cancelMoveModal').addEventListener('click', () => document.getElementById('moveModal').classList.add('hidden'));
+
+      document.getElementById('moveForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (currentRole !== 'admin') return;
+        const it = state.items.find(x => x.id === document.getElementById('moveItemId').value);
+        if (!it) return;
+        const note = document.getElementById('moveNote').value.trim();
+        const noteSuffix = note ? ` · ${note}` : '';
+        const prevTotal = getTotalMeters(it);
+
+        if (moveType === 'salida_rollo') {
+          const qty = Math.max(1, parseInt(document.getElementById('moveRollQty').value, 10) || 1);
+          if (qty > it.rolls) {
+            showToast(`Solo hay ${it.rolls} rollo(s) cerrado(s) disponibles`, 'error');
+            return;
+          }
+          it.rolls -= qty;
+          logMove('Salida rollo', it.code, `${qty} rollo(s) × ${it.metersPerRoll} m${noteSuffix}`, -(qty * it.metersPerRoll), prevTotal, getTotalMeters(it));
+        } else if (moveType === 'entrada_rollo') {
+          const qty = Math.max(1, parseInt(document.getElementById('moveRollQty').value, 10) || 1);
+          it.rolls += qty;
+          logMove('Entrada rollo', it.code, `${qty} rollo(s) × ${it.metersPerRoll} m${noteSuffix}`, qty * it.metersPerRoll, prevTotal, getTotalMeters(it));
+        } else if (moveType === 'nuevo_tramo') {
+          const m = parseFloat(document.getElementById('moveCutMeters').value);
+          if (isNaN(m) || m <= 0) { showToast('Ingresa metros válidos', 'error'); return; }
+          if (!Array.isArray(it.cuts)) it.cuts = [];
+          it.cuts.push(m);
+          logMove('Ingreso tramo', it.code, `Nuevo tramo de ${fmtNum(m)} m${noteSuffix}`, m, prevTotal, getTotalMeters(it));
+        } else if (moveType === 'corte_tramo') {
+          const m = parseFloat(document.getElementById('moveCutMeters').value);
+          const src = document.getElementById('moveCutSource').value;
+          if (src === 'none') { showToast('No hay stock disponible para cortar', 'error'); return; }
+          if (isNaN(m) || m <= 0) { showToast('Ingresa metros válidos', 'error'); return; }
+          if (!Array.isArray(it.cuts)) it.cuts = [];
+          if (src === 'roll') {
+            if (it.rolls <= 0 || m > it.metersPerRoll) {
+              showToast(`El corte no puede superar ${it.metersPerRoll} m del rollo`, 'error');
+              return;
+            }
+            it.rolls -= 1;
+            const rem = Math.round((it.metersPerRoll - m) * 100) / 100;
+            if (rem > 0) it.cuts.unshift(rem);
+            logMove('Corte de rollo', it.code, `Abrió rollo, cortó ${fmtNum(m)} m, sobra ${fmtNum(rem)} m${noteSuffix}`, -m, prevTotal, getTotalMeters(it));
+          } else if (src.startsWith('cut:')) {
+            const idx = parseInt(src.split(':')[1], 10);
+            const cur = it.cuts[idx];
+            if (cur === undefined || m > cur) {
+              showToast(`El tramo solo tiene ${fmtNum(cur || 0)} m`, 'error');
+              return;
+            }
+            const rem = Math.round((cur - m) * 100) / 100;
+            if (rem > 0) it.cuts[idx] = rem;
+            else it.cuts.splice(idx, 1);
+            logMove('Corte de tramo', it.code, `Cortó ${fmtNum(m)} m de tramo (${fmtNum(cur)} m → ${fmtNum(rem)} m)${noteSuffix}`, -m, prevTotal, getTotalMeters(it));
+          }
+        }
+
+        document.getElementById('moveModal').classList.add('hidden');
+        saveAndBroadcast('Movimiento sincronizado');
+        showToast('Stock actualizado y sincronizado');
+      });
+
+      // Settings / Sync Modal
+      function openSyncModal() {
+        if (currentRole !== 'admin') return;
+        document.getElementById('currentAdminPass').value = '';
+        document.getElementById('newAdminPass').value = '';
+        document.getElementById('newStorePass').value = '';
+        document.getElementById('syncModal').classList.remove('hidden');
+      }
+      document.getElementById('btnSyncModal').addEventListener('click', openSyncModal);
+      document.getElementById('btnSyncModalMobile').addEventListener('click', openSyncModal);
+      document.getElementById('closeSyncModal').addEventListener('click', () => document.getElementById('syncModal').classList.add('hidden'));
+
+      document.getElementById('btnSavePasswords').addEventListener('click', () => {
+        if (currentRole !== 'admin') return;
+        const cur = document.getElementById('currentAdminPass').value;
+        const ap = document.getElementById('newAdminPass').value.trim();
+        const sp = document.getElementById('newStorePass').value.trim();
+        const adminHash = state.creds.admin.passHash || hashStr(state.creds.admin.pass || '');
+        if (!cur || hashStr(cur) !== adminHash) {
+          showToast('Contraseña actual de Almacén incorrecta', 'error');
+          return;
+        }
+        if (!ap && !sp) {
+          showToast('Ingresa al menos una nueva contraseña', 'info');
+          return;
+        }
+        if (ap) state.creds.admin.passHash = hashStr(ap);
+        if (sp) state.creds.store.passHash = hashStr(sp);
+        delete state.creds.admin.pass;
+        delete state.creds.store.pass;
+        document.getElementById('currentAdminPass').value = '';
+        document.getElementById('newAdminPass').value = '';
+        document.getElementById('newStorePass').value = '';
+        logMove('Ajuste manual', 'SEGURIDAD', 'Actualización de contraseñas de acceso', 0);
+        saveAndBroadcast('Claves actualizadas');
+        showToast('Contraseñas actualizadas con éxito');
+      });
+
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      document.getElementById('btnExportCSV').addEventListener('click', () => {
+        const headers = ['Calibre', 'Formación', 'Marca', 'Color', 'Ubicación', 'Rollos', 'Metros/Rollo', 'Metros en Rollos', 'Tramos (m)', 'Metros en Tramos', 'Total Metros', 'Stock Mínimo (m)', 'Estado'];
+        const rows = state.items.map(it => {
+          const st = getStatus(it) === 'empty' ? 'Agotado' : getStatus(it) === 'low' ? 'Stock bajo' : 'En stock';
+          return [
+            it.code, it.formation, it.brand, it.color, it.location,
+            it.rolls, it.metersPerRoll, getRollMeters(it),
+            (it.cuts || []).join(' | '), getCutMeters(it), getTotalMeters(it), it.minStock, st
+          ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+        });
+        downloadFile('\uFEFF' + [headers.join(','), ...rows].join('\n'), `inventario_n2xoh_${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+        showToast('CSV exportado para Excel');
+      });
+
+      document.getElementById('btnExportHistory').addEventListener('click', () => {
+        const headers = ['Fecha', 'Tipo', 'Calibre', 'Detalle', 'Stock Antes (m)', 'Stock Después (m)', 'Variación (m)', 'Usuario'];
+        const rows = state.history.map(h => [
+          new Date(h.at).toLocaleString('es-PE'), h.type, h.code, h.detail,
+          h.prevTotal ?? '', h.newTotal ?? '', h.delta, h.user
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+        downloadFile('\uFEFF' + [headers.join(','), ...rows].join('\n'), `kardex_n2xoh_${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+        showToast('Kardex exportado en CSV');
+      });
+
+      document.getElementById('btnExportJSON').addEventListener('click', () => {
+        downloadFile(JSON.stringify(state, null, 2), `respaldo_n2xoh_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+        showToast('Respaldo JSON descargado');
+      });
+
+      document.getElementById('inputImportJSON').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || !Array.isArray(parsed.items)) throw new Error('Formato inválido');
+            state = {
+              items: parsed.items,
+              history: Array.isArray(parsed.history) ? parsed.history : [],
+              creds: parsed.creds || clone(DEFAULT_CREDS),
+              updatedAt: new Date().toISOString()
+            };
+            saveAndBroadcast('Respaldo importado');
+            showToast('Inventario importado y sincronizado');
+            document.getElementById('syncModal').classList.add('hidden');
+          } catch (err) {
+            showToast('El archivo JSON no es válido', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnResetDemo').addEventListener('click', () => {
+        openConfirm('Restaurar datos demo', 'Se reemplazarán los calibres actuales por la lista de ejemplo inicial.', () => {
+          state = {
+            items: clone(DEFAULT_ITEMS),
+            history: [],
+            creds: clone(DEFAULT_CREDS),
+            updatedAt: new Date().toISOString()
+          };
+          saveAndBroadcast('Demo restaurada');
+          document.getElementById('syncModal').classList.add('hidden');
+          showToast('Datos de ejemplo restaurados', 'info');
+        });
+      });
+
+      // Confirm Modal
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+      document.getElementById('confirmCancel').addEventListener('click', () => {
+        confirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      });
+      document.getElementById('confirmOk').addEventListener('click', () => {
+        const cb = confirmCallback;
+        confirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (cb) cb();
+      });
+
+      // Auto-restore session only for the current browser tab
+      const savedRole = safeGetSession(SESSION_KEY);
+      if (savedRole === 'admin' || savedRole === 'store') {
+        enterApp(savedRole);
+      } else {
+        updateLockUI();
+        if (window.lucide) lucide.createIcons();
+      }
+    })();
+  </script>
+</body>
+</html>
